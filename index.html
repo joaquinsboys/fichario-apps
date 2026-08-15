@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+<title>Fichário de Apps</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗂️</text></svg>" />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500&display=swap');
+  * { font-family: 'IBM Plex Sans', sans-serif; }
+  .font-mono { font-family: 'IBM Plex Mono', monospace; }
+  body { background:#14181F; }
+</style>
+</head>
+<body class="min-h-screen text-[#F1ECE0]">
+
+<header class="sticky top-0 z-30 bg-[#14181F]/95 backdrop-blur border-b border-[#252B36] px-4 sm:px-8 py-4">
+  <div class="max-w-5xl mx-auto flex items-center justify-between">
+    <div class="flex items-center gap-1">
+      <input id="import-input" type="file" accept="application/json" class="hidden" />
+      <button id="btn-import" aria-label="Importar" title="Importar backup" class="p-2 rounded-sm text-[#8A93A6] hover:text-[#F1ECE0] hover:bg-[#1C212B] transition-colors"></button>
+      <button id="btn-export" aria-label="Exportar" title="Exportar backup" class="p-2 rounded-sm text-[#8A93A6] hover:text-[#F1ECE0] hover:bg-[#1C212B] transition-colors"></button>
+    </div>
+
+    <div class="text-center">
+      <p class="font-mono text-[10px] tracking-[0.25em] text-[#C9A227] uppercase">Catálogo pessoal</p>
+      <h1 class="font-mono text-lg font-bold text-[#F1ECE0]">Fichário de Apps</h1>
+    </div>
+
+    <div class="relative">
+      <button id="btn-menu" aria-label="Configurações de exibição" class="p-2 rounded-full text-[#8A93A6] hover:text-[#F1ECE0] hover:bg-[#1C212B] border border-transparent hover:border-[#2A3140] transition-colors"></button>
+      <div id="settings-menu" class="hidden absolute right-0 top-12 z-40 w-72 bg-[#1C212B] border border-[#2A3140] rounded-md shadow-2xl p-4 space-y-4">
+        <div>
+          <p class="text-[10px] font-mono uppercase tracking-wide text-[#5B6272] mb-2">Visualização</p>
+          <div class="flex gap-1.5">
+            <button id="view-list-btn" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wide border"></button>
+            <button id="view-grid-btn" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wide border"></button>
+            <button id="view-compact-btn" class="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wide border"></button>
+          </div>
+        </div>
+        <div>
+          <p class="text-[10px] font-mono uppercase tracking-wide text-[#5B6272] mb-2">Ordenar por</p>
+          <select id="sort-select" class="w-full bg-[#14181F] border border-[#3A4150] rounded-sm px-2.5 py-2 text-xs text-[#F1ECE0] focus:outline-none focus:border-[#C9A227]">
+            <option value="recent">Mais recentes</option>
+            <option value="oldest">Mais antigos</option>
+            <option value="name">Nome (A-Z)</option>
+          </select>
+        </div>
+        <label class="flex items-center justify-between">
+          <span class="text-[10px] font-mono uppercase tracking-wide text-[#5B6272]">Somente favoritos</span>
+          <input id="fav-checkbox" type="checkbox" class="w-4 h-4 accent-[#C9A227]" />
+        </label>
+        <div id="tag-filter-box" class="hidden">
+          <p class="text-[10px] font-mono uppercase tracking-wide text-[#5B6272] mb-2">Categorias / tags</p>
+          <div id="tag-chips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-5xl mx-auto mt-3 relative">
+    <span id="search-icon" class="absolute left-3 top-1/2 -translate-y-1/2 text-[#5B6272]"></span>
+    <input id="search-input" placeholder="Pesquisar fichas..." class="w-full bg-[#1C212B] border border-[#252B36] rounded-full pl-9 pr-3 py-2.5 text-sm text-[#F1ECE0] placeholder-[#5B6272] focus:outline-none focus:ring-2 focus:ring-[#C9A227]/40 focus:border-[#C9A227]" />
+  </div>
+  <p id="counts-line" class="hidden max-w-5xl mx-auto mt-2 text-[11px] font-mono text-[#5B6272]"></p>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 sm:px-8 py-5">
+  <p id="error-box" class="hidden mb-4 text-xs font-mono text-[#B5442E] bg-[#B5442E]/10 border border-[#B5442E]/30 rounded-sm px-3 py-2"></p>
+
+  <p id="no-results" class="hidden text-sm text-[#5B6272] font-mono text-center py-16">Nenhuma ficha encontrada para esse filtro.</p>
+
+  <div id="empty-state" class="hidden flex-col items-center text-center py-20 gap-3">
+    <span id="empty-icon" class="text-[#3A4150] mx-auto inline-block"></span>
+    <p class="font-mono text-sm text-[#8A93A6] mt-3">Seu fichário está vazio.</p>
+    <p class="text-xs text-[#5B6272] max-w-xs mx-auto mt-1">Encontrou um app ou site interessante? Guarde uma ficha com o motivo, para não esquecer.</p>
+  </div>
+
+  <p class="hidden sm:block text-[11px] font-mono text-[#5B6272] mb-2" id="hint-text">Toque e segure numa ficha, ou toque no ícone de lápis, para editar.</p>
+  <div id="list-container" class="hidden bg-[#14181F] border border-[#1C212B] rounded-md overflow-hidden"></div>
+  <div id="grid" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-7 pt-2"></div>
+  <div id="compact-grid" class="hidden grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-4 pt-2"></div>
+</main>
+
+<button id="btn-new" aria-label="Nova ficha" class="fixed bottom-6 right-6 z-30 w-14 h-14 rounded-full bg-[#C9A227] text-[#14181F] shadow-xl flex items-center justify-center hover:bg-[#b8931f] transition-colors"></button>
+
+<!-- Modal -->
+<div id="modal-overlay" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#14181F]/70 backdrop-blur-sm p-0 sm:p-4">
+  <form id="item-form" class="w-full sm:max-w-md bg-[#F1ECE0] rounded-t-md sm:rounded-sm border border-[#D9D1BC] shadow-2xl max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-dashed border-[#D9D1BC]">
+      <h2 id="modal-title" class="font-mono text-sm font-bold uppercase tracking-widest text-[#1C1F26]">Nova ficha</h2>
+      <div class="flex items-center gap-1">
+        <button type="button" id="btn-share" class="hidden p-1.5 text-[#6B6455] hover:text-[#1C1F26]"></button>
+        <button type="button" id="btn-delete" class="hidden p-1.5 text-[#6B6455] hover:text-[#B5442E]"></button>
+        <button type="button" id="btn-cancel-top" class="p-1.5 text-[#6B6455] hover:text-[#1C1F26]"></button>
+      </div>
+    </div>
+
+    <div id="delete-confirm" class="hidden flex items-center justify-between gap-2 px-5 py-2.5 bg-[#B5442E]/10 border-b border-[#B5442E]/30">
+      <p class="text-[11px] font-mono text-[#B5442E]">Excluir esta ficha? Isso não pode ser desfeito.</p>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" id="btn-delete-cancel" class="text-[10px] font-mono uppercase tracking-wide px-2 py-1 rounded-sm border border-[#D9D1BC] text-[#6B6455] hover:bg-[#E4DCC6]">Cancelar</button>
+        <button type="button" id="btn-delete-confirm" class="text-[10px] font-mono uppercase tracking-wide px-2 py-1 rounded-sm bg-[#B5442E] text-[#F1ECE0] hover:bg-[#943824]">Excluir</button>
+      </div>
+    </div>
+
+    <div class="p-5 space-y-4">
+      <label class="block">
+        <span class="text-[11px] font-mono uppercase tracking-wide text-[#6B6455]">Status</span>
+        <select id="f-status" class="mt-1 w-full bg-[#F8F5EC] border border-[#D9D1BC] rounded-sm px-3 py-2 text-sm text-[#1C1F26] focus:outline-none focus:ring-2 focus:ring-[#2F6E62]/40 focus:border-[#2F6E62]"></select>
+      </label>
+      <label class="flex items-center gap-2">
+        <input id="f-favorite" type="checkbox" class="w-4 h-4 accent-[#C9A227]" />
+        <span class="text-[12px] font-mono uppercase tracking-wide text-[#6B6455]">Marcar como favorito</span>
+      </label>
+      <label class="block">
+        <span class="text-[11px] font-mono uppercase tracking-wide text-[#6B6455]">Nome do app/site *</span>
+        <div class="mt-1 flex gap-2">
+          <input id="f-name" placeholder="ex: Linear" class="flex-1 bg-[#F8F5EC] border border-[#D9D1BC] rounded-sm px-3 py-2 text-sm text-[#1C1F26] placeholder-[#A69F8C] focus:outline-none focus:ring-2 focus:ring-[#2F6E62]/40 focus:border-[#2F6E62]" />
+          <button type="button" id="btn-search" class="shrink-0 inline-flex items-center gap-1 px-3 rounded-sm border border-[#2F6E62]/40 text-[#2F6E62] text-xs font-mono uppercase tracking-wide hover:bg-[#2F6E62]/10"></button>
+        </div>
+        <div id="search-status" class="mt-1.5 text-[11px] font-mono hidden"></div>
+        <div id="search-results" class="mt-2 space-y-1.5"></div>
+      </label>
+      <label class="block">
+        <span class="text-[11px] font-mono uppercase tracking-wide text-[#6B6455]">Função / descrição</span>
+        <textarea id="f-desc" placeholder="o que esse app/site faz" rows="2" class="mt-1 w-full bg-[#F8F5EC] border border-[#D9D1BC] rounded-sm px-3 py-2 text-sm text-[#1C1F26] placeholder-[#A69F8C] focus:outline-none focus:ring-2 focus:ring-[#2F6E62]/40 focus:border-[#2F6E62] resize-none"></textarea>
+      </label>
+      <label class="block">
+        <span class="text-[11px] font-mono uppercase tracking-wide text-[#6B6455]">Link (opcional)</span>
+        <input id="f-link" placeholder="https://..." class="mt-1 w-full bg-[#F8F5EC] border border-[#D9D1BC] rounded-sm px-3 py-2 text-sm text-[#1C1F26] placeholder-[#A69F8C] focus:outline-none focus:ring-2 focus:ring-[#2F6E62]/40 focus:border-[#2F6E62]" />
+      </label>
+      <label class="block">
+        <span class="text-[11px] font-mono uppercase tracking-wide text-[#6B6455] mb-1 block">Tags</span>
+        <div id="tags-picker" class="relative">
+          <button type="button" id="tags-picker-btn" class="w-full flex items-center justify-between gap-2 bg-[#F8F5EC] border border-[#D9D1BC] rounded-sm px-3 py-2 text-sm text-left focus:outline-none focus:ring-2 focus:ring-[#2F6E62]/40">
+            <span id="tags-picker-label" class="text-[#A69F8C] truncate">Selecionar tags</span>
+            <span id="tags-picker-chevron"></span>
+          </button>
+          <div id="tags-picker-panel" class="hidden absolute z-20 mt-1 w-full bg-[#F8F5EC] border border-[#D9D1BC] rounded-sm shadow-xl p-2.5">
+            <div id="tags-picker-options" class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pb-2"></div>
+            <div class="flex gap-1.5 pt-2 border-t border-dashed border-[#D9D1BC]">
+              <input id="tags-custom-input" placeholder="Nova tag..." class="flex-1 bg-white border border-[#D9D1BC] rounded-sm px-2 py-1.5 text-xs text-[#1C1F26] placeholder-[#A69F8C] focus:outline-none focus:ring-1 focus:ring-[#2F6E62]/40" />
+              <button type="button" id="tags-custom-add" class="text-[10px] font-mono uppercase tracking-wide rounded-sm px-2.5 border border-[#2F6E62]/40 text-[#2F6E62] hover:bg-[#2F6E62]/10">+ add</button>
+            </div>
+          </div>
+        </div>
+        <input type="hidden" id="f-tags" />
+      </label>
+      <label class="block">
+        <span class="text-[11px] font-mono uppercase tracking-wide text-[#6B6455]">Por que guardei</span>
+        <textarea id="f-note" placeholder="ex: guardei para não esquecer o nome e acessar depois" rows="2" class="mt-1 w-full bg-[#F8F5EC] border border-[#D9D1BC] rounded-sm px-3 py-2 text-sm text-[#1C1F26] placeholder-[#A69F8C] focus:outline-none focus:ring-2 focus:ring-[#2F6E62]/40 focus:border-[#2F6E62] resize-none"></textarea>
+      </label>
+    </div>
+
+    <div class="flex gap-2 px-5 py-4 border-t border-dashed border-[#D9D1BC]">
+      <button type="button" id="btn-cancel-bottom" class="flex-1 py-2.5 rounded-sm border border-[#D9D1BC] text-sm font-mono uppercase tracking-wide text-[#6B6455] hover:bg-[#E4DCC6]">Cancelar</button>
+      <button type="submit" id="btn-submit" class="flex-1 py-2.5 rounded-sm bg-[#2F6E62] text-[#F1ECE0] text-sm font-mono uppercase tracking-wide hover:bg-[#255a50] disabled:opacity-40 disabled:cursor-not-allowed" disabled>Guardar</button>
+    </div>
+  </form>
+</div>
+
+<script>
+// ---------- Ícones SVG embutidos (sem dependência de CDN externo) ----------
+const ICON_PATHS = {
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  "more-vertical": '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+  list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+  "layout-grid": '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  pencil: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/>',
+  "trash-2": '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+  "share-2": '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  "sticky-note": '<path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3z"/><path d="M15 3v6h6"/>',
+  "archive-x": '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><line x1="9.5" y1="13" x2="14.5" y2="17"/><line x1="14.5" y1="13" x2="9.5" y2="17"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  "chevron-down": '<polyline points="6 9 12 15 18 9"/>',
+  "grid-3x3": '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+};
+
+function icon(name, cls, filled) {
+  cls = cls || "w-4 h-4";
+  const fillAttr = filled ? "currentColor" : "none";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${fillAttr}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls}">${ICON_PATHS[name] || ""}</svg>`;
+}
+
+const STORAGE_KEY = "catalogo:itens";
+let items = [];
+let editingId = null;
+let query = "";
+let activeTag = null;
+let sortBy = "recent";
+let favOnly = false;
+let view = "list";
+
+const STARTER_TAGS = [
+  "Produtividade", "IA", "Design", "Desenvolvimento", "Comunicação", "Mídia",
+  "Redes Sociais", "Entretenimento", "Educação", "Finanças", "Saúde e Fitness",
+  "Marketing", "Utilidades", "Jogos", "Música e Áudio", "Fotografia",
+  "Compras", "Personalização", "Meteorologia", "Beleza",
+];
+
+const STATUS_OPTIONS = [
+  { value: "quero-testar", label: "Quero testar", color: "#C9A227" },
+  { value: "testei", label: "Já testei", color: "#2F6E62" },
+  { value: "uso-as-vezes", label: "Uso às vezes", color: "#5B7C99" },
+  { value: "recomendado", label: "Recomendado por alguém", color: "#8B5FA8" },
+  { value: "abandonei", label: "Abandonei", color: "#B5442E" },
+];
+
+function statusInfo(value) {
+  return STATUS_OPTIONS.find(s => s.value === value) || STATUS_OPTIONS[0];
+}
+
+function parseTags(raw) {
+  return (raw || "").split(",").map(t => t.trim()).filter(Boolean);
+}
+
+function getAllTags() {
+  const set = new Set();
+  items.forEach(it => (it.tags || []).forEach(t => set.add(t)));
+  return Array.from(set).sort();
+}
+
+function getFiltered() {
+  const q = query.trim().toLowerCase();
+  const result = items.filter(it => {
+    const matchesTag = !activeTag || (it.tags || []).includes(activeTag);
+    const matchesFav = !favOnly || it.favorite;
+    const matchesQuery = !q ||
+      it.name.toLowerCase().includes(q) ||
+      (it.description || "").toLowerCase().includes(q) ||
+      (it.note || "").toLowerCase().includes(q) ||
+      (it.tags || []).some(t => t.toLowerCase().includes(q));
+    return matchesTag && matchesFav && matchesQuery;
+  });
+  result.sort((a, b) => {
+    if (sortBy === "name") return a.name.localeCompare(b.name, "pt-BR");
+    if (sortBy === "oldest") return new Date(a.createdAt) - new Date(b.createdAt);
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
+  return result;
+}
+
+function loadItems() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    items = raw ? JSON.parse(raw) : [];
+  } catch {
+    items = [];
+  }
+}
+
+function saveItems() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    hideError();
+  } catch {
+    showError("Não foi possível salvar. Seu navegador pode estar com o armazenamento local bloqueado ou cheio.");
+  }
+}
+
+function showError(msg) {
+  const box = document.getElementById("error-box");
+  box.textContent = msg;
+  box.classList.remove("hidden");
+}
+function hideError() {
+  document.getElementById("error-box").classList.add("hidden");
+}
+
+function formatStamp(iso) {
+  const d = new Date(iso);
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = d.toLocaleString("pt-BR", { month: "short" }).replace(".", "").toUpperCase();
+  const year = d.getFullYear();
+  return { day, month, year };
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str || "";
+  return div.innerHTML;
+}
+
+function faviconFor(link) {
+  try {
+    const url = new URL(link.startsWith("http") ? link : `https://${link}`);
+    return `https://www.google.com/s2/favicons?sz=64&domain=${url.hostname}`;
+  } catch {
+    return null;
+  }
+}
+
+function iconBlockHtml(item, size) {
+  const src = item.link ? faviconFor(item.link) : null;
+  const initial = (item.name || "?").trim().charAt(0).toUpperCase();
+  if (src) {
+    return `<img src="${src}" alt="" style="width:${size}px;height:${size}px" class="rounded-md shrink-0 bg-[#E4DCC6] object-contain p-1" onerror="this.outerHTML='<div style=&quot;width:${size}px;height:${size}px&quot; class=&quot;rounded-md shrink-0 bg-[#E4DCC6] text-[#8A7F5E] flex items-center justify-center font-mono font-bold&quot;>${initial}</div>'" />`;
+  }
+  return `<div style="width:${size}px;height:${size}px" class="rounded-md shrink-0 bg-[#E4DCC6] text-[#8A7F5E] flex items-center justify-center font-mono font-bold">${initial}</div>`;
+}
+
+function statusPillHtml(value) {
+  const s = statusInfo(value);
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wide rounded-full px-2 py-0.5 border shrink-0" style="color:${s.color};border-color:${s.color}55;background-color:${s.color}14">${escapeHtml(s.label)}</span>`;
+}
+
+function renderRow(item) {
+  const subtitle = item.description || (item.link ? item.link.replace(/^https?:\/\//, "") : "") || item.note || "sem detalhes";
+  return `
+  <div data-longpress="${item.id}" class="row-item flex items-center gap-3 px-3 sm:px-4 py-3 border-b border-[#1C212B] hover:bg-[#1A1F29] active:bg-[#1A1F29] transition-colors select-none">
+    <button data-fav="${item.id}" aria-label="Favorito" class="shrink-0 p-1 -ml-1">
+      ${icon("star", `w-4 h-4 ${item.favorite ? 'text-[#C9A227]' : 'text-[#3A4150]'}`, item.favorite)}
+    </button>
+    <div class="min-w-0 flex-1">
+      <h3 class="font-mono text-[14px] font-bold text-[#F1ECE0] truncate">${escapeHtml(item.name)}</h3>
+      <div class="flex items-center gap-1.5 mt-0.5">
+        ${statusPillHtml(item.status)}
+        <p class="text-[12px] text-[#7B8494] truncate">${escapeHtml(subtitle)}</p>
+      </div>
+    </div>
+    ${item.link ? `<button data-copy="${item.id}" data-copy-size="14" aria-label="Copiar link" class="shrink-0 p-1.5 rounded-sm text-[#5B6272] hover:text-[#F1ECE0] hover:bg-[#252B36]">${icon("copy", "w-[14px] h-[14px]")}</button>` : ""}
+    ${iconBlockHtml(item, 34)}
+    <button data-edit="${item.id}" aria-label="Editar" class="shrink-0 p-1.5 rounded-sm text-[#5B6272] hover:text-[#F1ECE0] hover:bg-[#252B36]">
+      ${icon("pencil", "w-[15px] h-[15px]")}
+    </button>
+  </div>`;
+}
+
+function renderCard(item) {
+  const stamp = formatStamp(item.createdAt);
+  return `
+  <div data-longpress="${item.id}" class="row-item group relative bg-[#F1ECE0] rounded-sm shadow-[0_1px_0_rgba(0,0,0,0.05),0_8px_16px_-8px_rgba(20,24,31,0.4)] border border-[#D9D1BC] flex flex-col select-none">
+    <div class="absolute -top-2 left-5 w-10 h-4 bg-[#E4DCC6] border border-[#D9D1BC] border-b-0 rounded-t-[2px]"></div>
+    <button data-fav="${item.id}" aria-label="Favorito" class="absolute -top-2.5 -right-2 z-10 p-1.5 rounded-full bg-[#F1ECE0] border border-[#D9D1BC] hover:scale-105 transition-transform">
+      ${icon("star", `w-[14px] h-[14px] ${item.favorite ? 'text-[#C9A227]' : 'text-[#B7AF9C]'}`, item.favorite)}
+    </button>
+    <div class="p-4 pb-3 flex items-start justify-between gap-3 border-b border-dashed border-[#D9D1BC]">
+      <div class="min-w-0 flex items-start gap-2.5">
+        ${iconBlockHtml(item, 28)}
+        <div class="min-w-0">
+          <h3 class="font-mono text-[15px] font-bold text-[#1C1F26] truncate">${escapeHtml(item.name)}</h3>
+          ${item.link
+            ? `<p class="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#2F6E62] truncate max-w-full">${icon("link", "w-[11px] h-[11px] shrink-0")}<span class="truncate">${escapeHtml(item.link.replace(/^https?:\/\//, ""))}</span><button data-copy="${item.id}" data-copy-size="11" aria-label="Copiar link" class="shrink-0 ml-1 text-[#6B6455] hover:text-[#1C1F26]">${icon("copy", "w-[11px] h-[11px]")}</button></p>`
+            : `<p class="mt-0.5 text-[11px] text-[#8A8272] italic">sem link cadastrado</p>`
+          }
+        </div>
+      </div>
+      <div class="shrink-0 select-none rotate-3 rounded-full border-2 border-[#B5442E]/60 text-[#B5442E]/80 w-14 h-14 flex flex-col items-center justify-center leading-none opacity-80">
+        <span class="text-[9px] font-mono tracking-widest">${stamp.month}</span>
+        <span class="text-base font-mono font-bold">${stamp.day}</span>
+        <span class="text-[8px] font-mono">${stamp.year}</span>
+      </div>
+    </div>
+    <div class="p-4 pt-3 flex-1 space-y-3">
+      ${statusPillHtml(item.status)}
+      ${item.description ? `<p class="text-[13px] leading-relaxed text-[#2A2E37]">${escapeHtml(item.description)}</p>` : ""}
+      ${(item.tags && item.tags.length > 0) ? `<div class="flex flex-wrap gap-1.5">${item.tags.map(tag => `<span class="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wide bg-[#2F6E62]/10 text-[#2F6E62] border border-[#2F6E62]/25 rounded-full px-2 py-0.5">${escapeHtml(tag)}</span>`).join("")}</div>` : ""}
+      ${item.note ? `<div class="flex gap-2 bg-[#E4DCC6]/60 rounded-sm px-2.5 py-2 border-l-2 border-[#C9A227]">${icon("sticky-note", "w-[13px] h-[13px] shrink-0 mt-0.5 text-[#C9A227]")}<p class="text-[12px] leading-relaxed text-[#4A4536] italic">${escapeHtml(item.note)}</p></div>` : ""}
+    </div>
+    <div class="flex items-center justify-end px-4 py-2 border-t border-dashed border-[#D9D1BC]">
+      <button data-edit="${item.id}" aria-label="Editar" class="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-wide text-[#6B6455] hover:text-[#1C1F26]">
+        ${icon("pencil", "w-3 h-3")} Editar
+      </button>
+    </div>
+  </div>`;
+}
+
+function renderTile(item) {
+  const status = statusInfo(item.status);
+  const tip = item.link ? "Toque para abrir · segure para editar" : "Toque e segure para editar";
+  return `
+  <div class="flex flex-col items-center gap-1 select-none">
+    <div data-tile="${item.id}" title="${escapeHtml(tip)}" class="relative w-14 h-14 cursor-pointer active:scale-95 transition-transform">
+      ${iconBlockHtml(item, 56)}
+      ${item.favorite ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#C9A227] border-2 border-[#14181F] flex items-center justify-center">${icon("star", "w-2 h-2 text-[#14181F]", true)}</span>` : ""}
+      <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[#14181F]" style="background-color:${status.color}"></span>
+    </div>
+    <p class="text-[10px] font-mono text-center text-[#C7CBD4] truncate w-16">${escapeHtml(item.name)}</p>
+  </div>`;
+}
+
+function renderTagChips() {
+  const allTags = getAllTags();
+  const box = document.getElementById("tag-filter-box");
+  const container = document.getElementById("tag-chips");
+  if (allTags.length === 0) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  const chip = (label, tagValue, isActive) => `
+    <button data-tag="${tagValue === null ? "" : escapeHtml(tagValue)}" class="tag-chip text-[10px] font-mono uppercase tracking-wide rounded-full px-2.5 py-1 border transition-colors ${
+      isActive ? "bg-[#C9A227] text-[#14181F] border-[#C9A227]" : "border-[#3A4150] text-[#8A93A6] hover:border-[#C9A227]/50"
+    }">${escapeHtml(label)}</button>`;
+  container.innerHTML = chip("todas", null, !activeTag) + allTags.map(t => chip(t, t, activeTag === t)).join("");
+  container.querySelectorAll(".tag-chip").forEach(btn => {
+    btn.onclick = () => {
+      const val = btn.dataset.tag || null;
+      activeTag = activeTag === val ? null : val;
+      render();
+    };
+  });
+}
+
+function updateViewButtons() {
+  const listBtn = document.getElementById("view-list-btn");
+  const gridBtn = document.getElementById("view-grid-btn");
+  const compactBtn = document.getElementById("view-compact-btn");
+  const activeCls = "bg-[#C9A227] text-[#14181F] border-[#C9A227]";
+  const idleCls = "border-[#3A4150] text-[#8A93A6]";
+  listBtn.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wide border ${view === "list" ? activeCls : idleCls}`;
+  gridBtn.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wide border ${view === "grid" ? activeCls : idleCls}`;
+  compactBtn.className = `flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-sm text-[11px] font-mono uppercase tracking-wide border ${view === "compact" ? activeCls : idleCls}`;
+  listBtn.innerHTML = `${icon("list", "w-[13px] h-[13px]")} Lista`;
+  gridBtn.innerHTML = `${icon("layout-grid", "w-[13px] h-[13px]")} Grade`;
+  compactBtn.innerHTML = `${icon("grid-3x3", "w-[13px] h-[13px]")} Ícones`;
+}
+
+function render() {
+  const listContainer = document.getElementById("list-container");
+  const grid = document.getElementById("grid");
+  const compactGrid = document.getElementById("compact-grid");
+  const empty = document.getElementById("empty-state");
+  const noResults = document.getElementById("no-results");
+  const hint = document.getElementById("hint-text");
+
+  listContainer.classList.add("hidden");
+  grid.classList.add("hidden");
+  compactGrid.classList.add("hidden");
+
+  if (items.length === 0) {
+    listContainer.innerHTML = "";
+    grid.innerHTML = "";
+    compactGrid.innerHTML = "";
+    empty.classList.remove("hidden");
+    empty.classList.add("flex");
+    noResults.classList.add("hidden");
+    hint.classList.add("hidden");
+    document.getElementById("counts-line").classList.add("hidden");
+    return;
+  }
+
+  empty.classList.add("hidden");
+  empty.classList.remove("flex");
+  renderTagChips();
+  updateViewButtons();
+
+  const filtered = getFiltered();
+  const countsLine = document.getElementById("counts-line");
+  const favCount = items.filter(it => it.favorite).length;
+  countsLine.textContent = (filtered.length !== items.length
+    ? `${filtered.length} de ${items.length} fichas`
+    : `${items.length} ${items.length === 1 ? "ficha" : "fichas"}`) + ` · ${favCount} favoritas`;
+  countsLine.classList.remove("hidden");
+  if (filtered.length === 0) {
+    listContainer.innerHTML = "";
+    grid.innerHTML = "";
+    compactGrid.innerHTML = "";
+    noResults.classList.remove("hidden");
+    hint.classList.add("hidden");
+  } else {
+    noResults.classList.add("hidden");
+    hint.classList.remove("hidden");
+    if (view === "list") {
+      listContainer.classList.remove("hidden");
+      listContainer.innerHTML = STATUS_OPTIONS.map(s => {
+        const group = filtered.filter(it => (it.status || "quero-testar") === s.value);
+        if (group.length === 0) return "";
+        return `
+        <div class="px-3 sm:px-4 pt-3 pb-1 flex items-center gap-2 bg-[#14181F]">
+          <span class="w-2 h-2 rounded-full" style="background-color:${s.color}"></span>
+          <p class="text-[11px] font-mono uppercase tracking-widest" style="color:${s.color}">${escapeHtml(s.label)} · ${group.length}</p>
+        </div>
+        ${group.map(renderRow).join("")}`;
+      }).join("");
+    } else if (view === "compact") {
+      compactGrid.classList.remove("hidden");
+      compactGrid.innerHTML = filtered.map(renderTile).join("");
+    } else {
+      grid.classList.remove("hidden");
+      grid.innerHTML = filtered.map(renderCard).join("");
+    }
+  }
+
+  attachItemEvents();
+}
+
+function attachItemEvents() {
+  document.querySelectorAll('[data-fav]').forEach(btn => {
+    btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      items = items.map(it => it.id === btn.dataset.fav ? { ...it, favorite: !it.favorite } : it);
+      saveItems();
+      render();
+    };
+  });
+
+  document.querySelectorAll('[data-edit]').forEach(btn => {
+    btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      openModal(btn.dataset.edit);
+    };
+  });
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+    btn.onclick = async (e) => {
+      e.stopPropagation();
+      const item = items.find(it => it.id === btn.dataset.copy);
+      if (!item || !item.link) return;
+      try {
+        await navigator.clipboard.writeText(item.link);
+        const sz = btn.dataset.copySize || "14";
+        btn.innerHTML = icon("check", `w-[${sz}px] h-[${sz}px] text-[#2F6E62]`);
+        setTimeout(() => {
+          btn.innerHTML = icon("copy", `w-[${sz}px] h-[${sz}px]`);
+        }, 1200);
+      } catch {}
+    };
+  });
+
+  document.querySelectorAll('[data-longpress]').forEach(el => {
+    let pressTimer = null;
+    const start = () => {
+      pressTimer = setTimeout(() => {
+        openModal(el.dataset.longpress);
+      }, 500);
+    };
+    const cancel = () => {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+    };
+    el.addEventListener("pointerdown", start);
+    el.addEventListener("pointerup", cancel);
+    el.addEventListener("pointerleave", cancel);
+    el.addEventListener("pointercancel", cancel);
+  });
+
+  document.querySelectorAll('[data-tile]').forEach(el => {
+    let pressTimer = null;
+    let longPressed = false;
+    const start = () => {
+      longPressed = false;
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        openModal(el.dataset.tile);
+      }, 500);
+    };
+    const cancel = () => {
+      if (pressTimer) {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+      }
+    };
+    el.addEventListener("pointerdown", start);
+    el.addEventListener("pointerup", cancel);
+    el.addEventListener("pointerleave", cancel);
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("click", () => {
+      if (longPressed) {
+        longPressed = false;
+        return;
+      }
+      const item = items.find(it => it.id === el.dataset.tile);
+      if (!item) return;
+      if (item.link) {
+        const href = item.link.startsWith("http") ? item.link : `https://${item.link}`;
+        window.open(href, "_blank", "noopener,noreferrer");
+      } else {
+        openModal(item.id);
+      }
+    });
+  });
+}
+
+function openModal(id) {
+  editingId = id || null;
+  const item = id ? items.find(it => it.id === id) : null;
+
+  document.getElementById("modal-title").textContent = item ? "Editar ficha" : "Nova ficha";
+  document.getElementById("btn-submit").textContent = item ? "Salvar" : "Guardar";
+  document.getElementById("btn-delete").classList.toggle("hidden", !item);
+  document.getElementById("btn-share").classList.toggle("hidden", !item);
+
+  const statusSelect = document.getElementById("f-status");
+  statusSelect.innerHTML = STATUS_OPTIONS.map(s => `<option value="${s.value}">${escapeHtml(s.label)}</option>`).join("");
+  statusSelect.value = item ? (item.status || "quero-testar") : "quero-testar";
+  document.getElementById("f-favorite").checked = Boolean(item && item.favorite);
+  document.getElementById("f-name").value = item ? item.name : "";
+  document.getElementById("f-desc").value = item ? item.description : "";
+  document.getElementById("f-link").value = item ? item.link : "";
+  document.getElementById("f-tags").value = item && item.tags ? item.tags.join(", ") : "";
+  document.getElementById("f-note").value = item ? item.note : "";
+  toggleSubmit();
+  updateTagsPickerLabel();
+  renderTagsPickerOptions();
+  document.getElementById("tags-picker-panel").classList.add("hidden");
+  document.getElementById("delete-confirm").classList.add("hidden");
+  document.getElementById("search-status").classList.add("hidden");
+  document.getElementById("search-results").innerHTML = "";
+
+  document.getElementById("modal-overlay").classList.remove("hidden");
+  document.getElementById("modal-overlay").classList.add("flex");
+  setTimeout(() => document.getElementById("f-name").focus(), 50);
+}
+
+function closeModal() {
+  document.getElementById("modal-overlay").classList.add("hidden");
+  document.getElementById("modal-overlay").classList.remove("flex");
+  editingId = null;
+}
+
+function toggleSubmit() {
+  const name = document.getElementById("f-name").value.trim();
+  document.getElementById("btn-submit").disabled = !name;
+}
+
+function getSelectedTags() {
+  return parseTags(document.getElementById("f-tags").value);
+}
+
+function updateTagsPickerLabel() {
+  const selected = getSelectedTags();
+  const label = document.getElementById("tags-picker-label");
+  if (selected.length) {
+    label.textContent = selected.join(", ");
+    label.className = "text-[#1C1F26] truncate";
+  } else {
+    label.textContent = "Selecionar tags";
+    label.className = "text-[#A69F8C] truncate";
+  }
+}
+
+function renderTagsPickerOptions() {
+  const selected = getSelectedTags();
+  const pool = Array.from(new Set([...getAllTags(), ...STARTER_TAGS])).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const box = document.getElementById("tags-picker-options");
+  box.innerHTML = pool.map(tag => {
+    const isSel = selected.includes(tag);
+    return `<button type="button" data-toggle-tag="${escapeHtml(tag)}" class="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-wide rounded-full px-2.5 py-1 border ${isSel ? "bg-[#2F6E62] text-[#F1ECE0] border-[#2F6E62]" : "border-[#2F6E62]/30 text-[#2F6E62] hover:bg-[#2F6E62]/10"}">${isSel ? icon("check", "w-[10px] h-[10px]") : ""} ${escapeHtml(tag)}</button>`;
+  }).join("");
+  box.querySelectorAll("[data-toggle-tag]").forEach(btn => {
+    btn.onclick = () => {
+      const tag = btn.dataset.toggleTag;
+      const sel = getSelectedTags();
+      const next = sel.includes(tag) ? sel.filter(t => t !== tag) : [...sel, tag];
+      document.getElementById("f-tags").value = next.join(", ");
+      updateTagsPickerLabel();
+      renderTagsPickerOptions();
+    };
+  });
+}
+
+function uid() {
+  return (crypto.randomUUID) ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+}
+
+async function shareItem(item) {
+  const lines = [item.name, item.description, item.link, item.note ? `Nota: ${item.note}` : ""].filter(Boolean);
+  try {
+    await navigator.clipboard.writeText(lines.join("\n"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  // ícones estáticos que não mudam
+  document.getElementById("btn-import").innerHTML = icon("upload", "w-[17px] h-[17px]");
+  document.getElementById("btn-export").innerHTML = icon("download", "w-[17px] h-[17px]");
+  document.getElementById("btn-menu").innerHTML = icon("more-vertical", "w-[19px] h-[19px]");
+  document.getElementById("search-icon").innerHTML = icon("search", "w-[15px] h-[15px]");
+  document.getElementById("empty-icon").innerHTML = icon("archive-x", "w-9 h-9");
+  document.getElementById("btn-new").innerHTML = icon("plus", "w-6 h-6");
+  document.getElementById("btn-cancel-top").innerHTML = icon("x", "w-[18px] h-[18px]");
+  document.getElementById("btn-delete").innerHTML = icon("trash-2", "w-4 h-4");
+  document.getElementById("btn-share").innerHTML = icon("share-2", "w-4 h-4");
+  document.getElementById("btn-search").innerHTML = `${icon("search", "w-[13px] h-[13px]")} Buscar`;
+
+  loadItems();
+  render();
+
+  document.getElementById("btn-new").onclick = () => openModal(null);
+  document.getElementById("btn-cancel-top").onclick = closeModal;
+  document.getElementById("btn-cancel-bottom").onclick = closeModal;
+  document.getElementById("modal-overlay").addEventListener("click", (e) => {
+    if (e.target.id === "modal-overlay") closeModal();
+  });
+  document.getElementById("f-name").addEventListener("input", toggleSubmit);
+
+  document.getElementById("tags-picker-chevron").innerHTML = icon("chevron-down", "w-[15px] h-[15px] shrink-0 text-[#6B6455] transition-transform");
+  document.getElementById("tags-picker-btn").onclick = (e) => {
+    e.stopPropagation();
+    const panel = document.getElementById("tags-picker-panel");
+    const chevron = document.getElementById("tags-picker-chevron").firstElementChild;
+    panel.classList.toggle("hidden");
+    if (chevron) chevron.classList.toggle("rotate-180");
+  };
+  document.addEventListener("click", (e) => {
+    const picker = document.getElementById("tags-picker");
+    const panel = document.getElementById("tags-picker-panel");
+    if (!panel.classList.contains("hidden") && !picker.contains(e.target)) {
+      panel.classList.add("hidden");
+    }
+  });
+  document.getElementById("tags-custom-add").onclick = () => {
+    const input = document.getElementById("tags-custom-input");
+    const t = input.value.trim();
+    if (t) {
+      const sel = getSelectedTags();
+      if (!sel.includes(t)) {
+        document.getElementById("f-tags").value = [...sel, t].join(", ");
+        updateTagsPickerLabel();
+        renderTagsPickerOptions();
+      }
+    }
+    input.value = "";
+  };
+  document.getElementById("tags-custom-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      document.getElementById("tags-custom-add").click();
+    }
+  });
+
+  document.getElementById("btn-search").addEventListener("click", async () => {
+    const q = document.getElementById("f-name").value.trim();
+    const statusBox = document.getElementById("search-status");
+    const resultsBox = document.getElementById("search-results");
+    resultsBox.innerHTML = "";
+    if (!q) {
+      statusBox.textContent = "Digite um nome antes de buscar.";
+      statusBox.className = "mt-1.5 text-[11px] font-mono text-[#B5442E]";
+      statusBox.classList.remove("hidden");
+      return;
+    }
+    statusBox.textContent = "Buscando...";
+    statusBox.className = "mt-1.5 text-[11px] font-mono text-[#6B6455]";
+    statusBox.classList.remove("hidden");
+
+    try {
+      const res = await fetch(`/.netlify/functions/search-app?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        statusBox.textContent = data.error || "Busca automática indisponível.";
+        statusBox.className = "mt-1.5 text-[11px] font-mono text-[#B5442E]";
+        return;
+      }
+      statusBox.classList.add("hidden");
+      resultsBox.innerHTML = (data.results || []).map((r, i) => `
+        <button type="button" data-result="${i}" class="w-full text-left flex items-center gap-2 px-2.5 py-2 bg-[#F8F5EC] border border-[#D9D1BC] rounded-sm hover:border-[#2F6E62]">
+          ${r.icon ? `<img src="${r.icon}" class="w-5 h-5 rounded-sm" onerror="this.style.display='none'" />` : ""}
+          <span class="min-w-0">
+            <span class="block text-[12px] font-mono font-bold text-[#1C1F26] truncate">${escapeHtml(r.name || "")}</span>
+            <span class="block text-[11px] text-[#6B6455] truncate">${escapeHtml(r.description || "")}</span>
+          </span>
+        </button>`).join("") || `<p class="text-[11px] font-mono text-[#6B6455]">Nenhum resultado encontrado.</p>`;
+
+      resultsBox.querySelectorAll("[data-result]").forEach(btn => {
+        btn.onclick = () => {
+          const r = data.results[Number(btn.dataset.result)];
+          document.getElementById("f-name").value = r.name || q;
+          document.getElementById("f-desc").value = r.description || "";
+          document.getElementById("f-link").value = r.link || "";
+          resultsBox.innerHTML = "";
+          toggleSubmit();
+        };
+      });
+    } catch {
+      statusBox.textContent = "Não foi possível conectar à busca automática.";
+      statusBox.className = "mt-1.5 text-[11px] font-mono text-[#B5442E]";
+    }
+  });
+
+  document.getElementById("btn-delete").onclick = () => {
+    document.getElementById("delete-confirm").classList.remove("hidden");
+  };
+  document.getElementById("btn-delete-cancel").onclick = () => {
+    document.getElementById("delete-confirm").classList.add("hidden");
+  };
+  document.getElementById("btn-delete-confirm").onclick = () => {
+    if (!editingId) return;
+    items = items.filter(it => it.id !== editingId);
+    saveItems();
+    render();
+    closeModal();
+  };
+
+  document.getElementById("btn-share").onclick = async () => {
+    if (!editingId) return;
+    const item = items.find(it => it.id === editingId);
+    if (!item) return;
+    const ok = await shareItem(item);
+    const btn = document.getElementById("btn-share");
+    btn.innerHTML = ok ? icon("check", "w-4 h-4 text-[#2F6E62]") : icon("share-2", "w-4 h-4");
+    setTimeout(() => {
+      btn.innerHTML = icon("share-2", "w-4 h-4");
+    }, 1500);
+  };
+
+  document.getElementById("item-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = document.getElementById("f-name").value.trim();
+    if (!name) return;
+    const form = {
+      name,
+      description: document.getElementById("f-desc").value.trim(),
+      link: document.getElementById("f-link").value.trim(),
+      tags: parseTags(document.getElementById("f-tags").value),
+      note: document.getElementById("f-note").value.trim(),
+      status: document.getElementById("f-status").value,
+      favorite: document.getElementById("f-favorite").checked,
+    };
+
+    if (editingId) {
+      items = items.map(it => it.id === editingId ? { ...it, ...form } : it);
+    } else {
+      items = [{ ...form, id: uid(), createdAt: new Date().toISOString() }, ...items];
+    }
+    saveItems();
+    render();
+    closeModal();
+  });
+
+  document.getElementById("search-input").addEventListener("input", (e) => {
+    query = e.target.value;
+    render();
+  });
+
+  document.getElementById("btn-menu").onclick = (e) => {
+    e.stopPropagation();
+    document.getElementById("settings-menu").classList.toggle("hidden");
+  };
+  document.addEventListener("click", (e) => {
+    const menu = document.getElementById("settings-menu");
+    const btn = document.getElementById("btn-menu");
+    if (!menu.classList.contains("hidden") && !menu.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
+      menu.classList.add("hidden");
+    }
+  });
+
+  document.getElementById("view-list-btn").onclick = () => { view = "list"; render(); };
+  document.getElementById("view-grid-btn").onclick = () => { view = "grid"; render(); };
+  document.getElementById("view-compact-btn").onclick = () => { view = "compact"; render(); };
+
+  document.getElementById("sort-select").addEventListener("change", (e) => {
+    sortBy = e.target.value;
+    render();
+  });
+
+  document.getElementById("fav-checkbox").addEventListener("change", (e) => {
+    favOnly = e.target.checked;
+    render();
+  });
+
+  document.getElementById("btn-export").onclick = () => {
+    const blob = new Blob([JSON.stringify(items, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `fichario-apps-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  document.getElementById("btn-import").onclick = () => document.getElementById("import-input").click();
+  document.getElementById("import-input").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!Array.isArray(parsed)) throw new Error("formato inválido");
+        const imported = parsed.map(it => ({
+          name: it.name || "Sem nome",
+          description: it.description || "",
+          link: it.link || "",
+          note: it.note || "",
+          tags: Array.isArray(it.tags) ? it.tags : [],
+          status: it.status || "quero-testar",
+          favorite: Boolean(it.favorite),
+          id: uid(),
+          createdAt: it.createdAt || new Date().toISOString(),
+        }));
+        items = [...imported, ...items];
+        saveItems();
+        render();
+        hideError();
+      } catch {
+        showError("Não foi possível importar esse arquivo. Verifique se é um JSON exportado daqui.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  });
+});
+</script>
+</body>
+</html>
